@@ -54,7 +54,7 @@ app = FastAPI(
 # The Vite dev server proxies /api, but CORS is enabled too in case the frontend runs elsewhere locally.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173","https://rx-resolve-ai.vercel.app"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
