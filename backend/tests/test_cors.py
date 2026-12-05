@@ -22,7 +22,7 @@ def test_cors_preflight_allows_configured_origins(client, origin):
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "Authorization, Content-Type",
+            "Access-Control-Request-Headers": "Authorization, Content-Type, Accept",
         },
     )
     assert res.status_code == 200
@@ -36,6 +36,7 @@ def test_cors_preflight_allows_configured_origins(client, origin):
     allowed_headers = res.headers.get("access-control-allow-headers", "").lower()
     assert "authorization" in allowed_headers
     assert "content-type" in allowed_headers
+    assert "accept" in allowed_headers
 
 
 @pytest.mark.parametrize("origin", DISALLOWED_ORIGINS)
