@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CategoryBadge, ConfidenceBadge, StatusBadge } from "../components/Badges.jsx";
+import AnalysisPanel from "../components/AnalysisPanel.jsx";
+import { CategoryBadge, StatusBadge } from "../components/Badges.jsx";
 import CaseForm, { caseToForm, validateCase } from "../components/CaseForm.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { Alert, Loading } from "../components/Feedback.jsx";
 import FileUpload from "../components/FileUpload.jsx";
 import StatusChanger from "../components/StatusChanger.jsx";
-import AnalysisPanel from "../components/AnalysisPanel.jsx";
 import { api } from "../services/api.js";
 import { formatDate, formatDateTime } from "../utils/format.js";
 
 const OPTIONAL_FIELDS = ["quantity", "date_of_service", "prescriber", "notes"];
 
-export default function CaseDetailsPage() {
+export default function CaseDetailsPage({ portalBase = "", canDelete = true }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [caseData, setCaseData] = useState(null);
@@ -23,6 +24,8 @@ export default function CaseDetailsPage() {
   const [form, setForm] = useState(null);
   const [formErrors, setFormErrors] = useState({});
   const [openDocument, setOpenDocument] = useState(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setCaseData(null);
@@ -88,13 +91,15 @@ export default function CaseDetailsPage() {
     setEditing(false);
   }
 
-  async function handleDelete() {
-    if (!window.confirm(`Delete case #${id}? This cannot be undone.`)) return;
+  async function confirmDelete() {
+    setDeleting(true);
     try {
       await api.deleteCase(id);
-      navigate("/cases");
+      navigate(`${portalBase}/cases`);
     } catch (err) {
       setError(err.message);
+      setDeleting(false);
+      setConfirmDeleteOpen(false);
     }
   }
 
@@ -109,7 +114,7 @@ export default function CaseDetailsPage() {
       <div className="page-header">
         <div>
           <div className="breadcrumb">
-            <Link to="/cases">Cases</Link> / #{caseData.id}
+            <Link to={`${portalBase}/cases`}>Cases</Link> / #{caseData.id}
           </div>
           <h1>
             Case #{caseData.id} · {caseData.medication}
@@ -123,7 +128,7 @@ export default function CaseDetailsPage() {
           <button className="btn btn-primary" onClick={handleAnalyze} disabled={analyzing}>
             {analyzing ? "Analyzing…" : caseData.category ? "Re-analyze rejection" : "Analyze Rejection"}
           </button>
-          <Link to={`/pa/${caseData.id}`} className="btn btn-secondary">
+          <Link to={`${portalBase}/pa/${caseData.id}`} className="btn btn-secondary">
             Open PA Assistant
           </Link>
         </div>
@@ -137,7 +142,7 @@ export default function CaseDetailsPage() {
       <div className="grid-2">
         <section className="card">
           <div className="card-header">
-            <h2>Patient / case information</h2>
+            <h2>Patient &amp; Case Information</h2>
             {!editing && (
               <button className="btn btn-ghost btn-sm" onClick={startEditing}>
                 Edit
@@ -146,7 +151,7 @@ export default function CaseDetailsPage() {
           </div>
           {editing ? (
             <form onSubmit={saveEdits} noValidate>
-              <CaseForm form={form} setForm={setForm} errors={formErrors} />
+              <CaseForm form={form} setForm={setForm} errors={formErrors} flat />
               <div className="form-actions">
                 <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>
                   Cancel
@@ -170,7 +175,7 @@ export default function CaseDetailsPage() {
         </section>
 
         <section className="card">
-          <h2>Rejection</h2>
+          <h2>Rejection Information</h2>
           <dl className="details">
             <div><dt>Rejection code</dt><dd><code>{caseData.rejection_code || "—"}</code></dd></div>
             <div><dt>Classification</dt><dd><CategoryBadge category={caseData.category} /></dd></div>
@@ -195,7 +200,7 @@ export default function CaseDetailsPage() {
                 <div className="policy-match-header">
                   <strong>{match.title}</strong>
                   <span className="muted small">
-                    Source: <Link to={`/policies?file=${encodeURIComponent(match.source)}`}>{match.source}</Link> · relevance{" "}
+                    Source: <Link to={`${portalBase}/policies?file=${encodeURIComponent(match.source)}`}>{match.source}</Link> · relevance{" "}
                     {Math.round(match.score * 100)}%
                   </span>
                 </div>
@@ -213,7 +218,7 @@ export default function CaseDetailsPage() {
         <section className="card">
           <div className="card-header">
             <h2>Prior authorization</h2>
-            <Link to={`/pa/${caseData.id}`}>Open PA Assistant →</Link>
+            <Link to={`${portalBase}/pa/${caseData.id}`}>Open PA Assistant →</Link>
           </div>
           {checklist.length > 0 ? (
             <p>
@@ -253,7 +258,7 @@ export default function CaseDetailsPage() {
       </div>
 
       <section className="card">
-        <h2>Case status</h2>
+        <h2>Case status &amp; audit trail</h2>
         <StatusChanger
           key={caseData.status}
           caseData={caseData}
@@ -285,11 +290,24 @@ export default function CaseDetailsPage() {
         </ol>
       </section>
 
-      <div className="danger-zone">
-        <button className="btn btn-danger btn-sm" onClick={handleDelete}>
-          Delete case
-        </button>
-      </div>
+      {canDelete && (
+        <div className="danger-zone">
+          <button className="btn btn-danger btn-sm" onClick={() => setConfirmDeleteOpen(true)}>
+            Delete case
+          </button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title={`Delete Case #${caseData.id}?`}
+        message={`This permanently removes Case #${caseData.id} (${caseData.medication}) and its status history. This action cannot be undone.`}
+        confirmLabel="Delete case"
+        variant="danger"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Disclaimer from "../components/Disclaimer.jsx";
 import { Alert } from "../components/Feedback.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import { api } from "../services/api.js";
+import { getPortalBasePath, getUserRole } from "../utils/roles.js";
 
 export default function LoginPage({ onLogin }) {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ export default function LoginPage({ onLogin }) {
     try {
       const user = await api.login(username.trim(), password);
       onLogin(user);
-      navigate("/");
+      navigate(getPortalBasePath(getUserRole(user)));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -51,7 +52,7 @@ export default function LoginPage({ onLogin }) {
           <span className="brand-mark">Rx</span>
           <div>
             <div className="brand-name">RxResolveAI</div>
-            <div className="brand-sub">Claim rejection &amp; prior authorization assistant</div>
+            <div className="brand-sub">Claim rejection &amp; prior authorization workspace</div>
           </div>
         </div>
 
@@ -78,28 +79,31 @@ export default function LoginPage({ onLogin }) {
           </label>
           <Alert>{error}</Alert>
           <button className="btn btn-primary btn-block" disabled={loading}>
-            {loading ? "Signing in…" : "Sign in to Workspace ➔"}
+            {loading ? "Signing in…" : "Sign in to Portal →"}
           </button>
         </form>
 
         <div className="demo-credentials">
-          <div className="demo-title">Quick Demo Login:</div>
+          <div className="demo-title">Seeded Demo Accounts:</div>
           <div className="demo-buttons">
             <button
               type="button"
               className="btn btn-ghost btn-sm demo-btn"
               onClick={() => fillDemo("admin", "admin123")}
             >
-              🔑 Admin Demo
+              Admin Portal (admin)
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm demo-btn"
               onClick={() => fillDemo("staff", "staff123")}
             >
-              📋 Staff Demo
+              Staff Portal (staff)
             </button>
           </div>
+          <p className="muted small" style={{ marginTop: 10, marginBottom: 0 }}>
+            Patient/Customer accounts require a backend <code>customer</code> role or registration endpoint, which is not yet seeded by the backend API.
+          </p>
         </div>
 
         <Disclaimer compact />

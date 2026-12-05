@@ -108,6 +108,7 @@ export const api = {
 
   getDashboard: () => request("/api/dashboard"),
   getAiStatus: () => request("/api/ai/status"),
+  getMe: () => request("/api/me"),
 
   getCases(filters = {}) {
     const params = new URLSearchParams();

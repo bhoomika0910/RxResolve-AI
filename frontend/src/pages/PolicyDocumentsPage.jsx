@@ -4,7 +4,7 @@ import { Alert, EmptyState, Loading } from "../components/Feedback.jsx";
 import FileUpload from "../components/FileUpload.jsx";
 import { api } from "../services/api.js";
 
-export default function PolicyDocumentsPage() {
+export default function PolicyDocumentsPage({ canUpload = true }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedFile = searchParams.get("file");
 
@@ -65,10 +65,10 @@ export default function PolicyDocumentsPage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <h1>Policy documents</h1>
+          <h1>{canUpload ? "Policy Management" : "Policy Knowledge Base"}</h1>
           <p className="muted">
-            Local knowledge base used by the analysis. All documents are <strong>fictional samples</strong> for
-            demonstration — not real payer policies.
+            Local knowledge base used by rejection analysis and retrieval. All documents are{" "}
+            <strong>fictional samples</strong> for demonstration — not real payer policies.
           </p>
         </div>
       </div>
@@ -87,6 +87,7 @@ export default function PolicyDocumentsPage() {
             value={query}
             maxLength={300}
             onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search policy excerpts"
           />
           <button className="btn btn-primary">Search</button>
         </form>
@@ -128,10 +129,12 @@ export default function PolicyDocumentsPage() {
               </li>
             ))}
           </ul>
-          <div className="policy-upload">
-            <FileUpload label="Add sample policy" onUpload={handleUpload} busy={uploading} />
-            <p className="muted small">Only add fictional or openly licensed sample documents.</p>
-          </div>
+          {canUpload && (
+            <div className="policy-upload">
+              <FileUpload label="Add sample policy" onUpload={handleUpload} busy={uploading} />
+              <p className="muted small">Only add fictional or openly licensed sample documents.</p>
+            </div>
+          )}
         </section>
 
         <section className="card policy-viewer">

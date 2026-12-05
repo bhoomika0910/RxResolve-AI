@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert } from "../components/Feedback.jsx";
 import FileUpload from "../components/FileUpload.jsx";
+import { FormSection } from "../components/FormSection.jsx";
 import CaseForm, { EMPTY_CASE, validateCase } from "../components/CaseForm.jsx";
 import { api } from "../services/api.js";
 
@@ -9,7 +10,7 @@ import { api } from "../services/api.js";
 const DEMO_EXAMPLE = {
   patient_id: "PT-DEMO-01",
   claim_id: "RX-DEMO-01",
-  medication: "ExampleMed",
+  medication: "ExampleMed 50 mg",
   insurance: "DemoHealth",
   rejection_code: "PA001",
   rejection_message: "Prior authorization required",
@@ -19,7 +20,7 @@ const DEMO_EXAMPLE = {
   notes: "Demo case entered during presentation (fictional).",
 };
 
-export default function CreateCasePage() {
+export default function CreateCasePage({ portalBase = "" }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY_CASE);
   const [errors, setErrors] = useState({});
@@ -56,16 +57,20 @@ export default function CreateCasePage() {
     const validationErrors = validateCase(form);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) {
-      setError("Please fill in the required fields.");
+      setError("Please complete all required fields highlighted below.");
       return;
     }
 
     setSaving(true);
     setError("");
     try {
-      const payload = { ...form, date_of_service: form.date_of_service || null, document_id: upload?.document.id ?? null };
+      const payload = {
+        ...form,
+        date_of_service: form.date_of_service || null,
+        document_id: upload?.document.id ?? null,
+      };
       const created = await api.createCase(payload);
-      navigate(`/cases/${created.id}`);
+      navigate(`${portalBase}/cases/${created.id}`);
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -76,20 +81,30 @@ export default function CreateCasePage() {
     <div className="page">
       <div className="page-header">
         <div>
-          <h1>Create new case</h1>
-          <p className="muted">Enter a rejected prescription / claim, or start from an uploaded rejection document.</p>
+          <h1>Create New Case</h1>
+          <p className="muted">
+            Record a rejected prescription claim manually or pre-fill fields from an uploaded notice.
+          </p>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={() => setForm(DEMO_EXAMPLE)}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            setForm(DEMO_EXAMPLE);
+            setErrors({});
+            setError("");
+          }}
+        >
           Fill demo example
         </button>
       </div>
 
-      <section className="card">
-        <h2>Option A — Upload a rejection document</h2>
-        <p className="muted small">
-          RxResolveAI extracts the text and looks for fields such as "Patient ID:", "Medication:" and "Rejection Code:".
-          Sample files are in the <code>sample_data/</code> folder.
-        </p>
+      <FormSection
+        number={1}
+        title="Supporting Rejection Document (Optional)"
+        description='Upload a PDF, DOCX, or TXT rejection notice to extract "Patient ID:", "Medication:", and "Rejection Code:" fields automatically.'
+        badge="Max 5 MB"
+      >
         <FileUpload label="Choose rejection document" onUpload={handleUpload} busy={uploading} />
 
         {upload && (
@@ -99,9 +114,14 @@ export default function CreateCasePage() {
                 <strong>{upload.document.filename}</strong> uploaded · suggested category:{" "}
                 <span className="badge badge-outline">{upload.suggested_category}</span>
               </div>
-              <button type="button" className="btn btn-primary btn-sm" onClick={applyExtractedFields}>
-                Use extracted fields
-              </button>
+              <div className="actions">
+                <button type="button" className="btn btn-primary btn-sm" onClick={applyExtractedFields}>
+                  Use extracted fields
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setUpload(null)}>
+                  Clear upload
+                </button>
+              </div>
             </div>
             <div className="grid-2">
               <div>
@@ -120,26 +140,31 @@ export default function CreateCasePage() {
                 <pre className="text-preview">{upload.text_preview}</pre>
               </div>
             </div>
-            <p className="muted small">The document will be linked to the case when you create it.</p>
+            <p className="muted small">The uploaded document will be linked automatically when you create the case.</p>
           </div>
         )}
-      </section>
+      </FormSection>
 
-      <section className="card">
-        <h2>{upload ? "Review and complete the case" : "Option B — Enter the case manually"}</h2>
-        <form onSubmit={handleSubmit} noValidate>
-          <CaseForm form={form} setForm={setForm} errors={errors} />
-          <Alert>{error}</Alert>
-          <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => navigate("/cases")}>
-              Cancel
-            </button>
-            <button className="btn btn-primary" disabled={saving}>
-              {saving ? "Creating…" : "Create case"}
-            </button>
+      <form onSubmit={handleSubmit} noValidate>
+        <CaseForm form={form} setForm={setForm} errors={errors} stepOffset={1} />
+
+        <div className="card form-submit-bar">
+          <Alert onClose={() => setError("")}>{error}</Alert>
+          <div className="form-submit-row">
+            <span className="muted small">
+              New cases start in <strong>New</strong> status and can be analyzed immediately after creation.
+            </span>
+            <div className="form-actions inline-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => navigate(`${portalBase}/cases`)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? "Creating…" : "Create case"}
+              </button>
+            </div>
           </div>
-        </form>
-      </section>
+        </div>
+      </form>
     </div>
   );
 }

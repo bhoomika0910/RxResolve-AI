@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CategoryBadge, StatusBadge } from "../components/Badges.jsx";
 import CaseTable from "../components/CaseTable.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { Alert, EmptyState, Loading } from "../components/Feedback.jsx";
 import StatusChanger from "../components/StatusChanger.jsx";
 import { api } from "../services/api.js";
@@ -10,13 +11,13 @@ import { formatDateTime, isPaCase } from "../utils/format.js";
 // Categories where an exception request is often prepared (similar workflow to PA).
 const EXCEPTION_CATEGORIES = ["Step Therapy", "Quantity Limit", "Drug Not Covered"];
 
-export default function PriorAuthPage() {
+export default function PriorAuthPage({ portalBase = "" }) {
   const { id } = useParams();
-  return id ? <PaAssistant caseId={id} /> : <PaCaseList />;
+  return id ? <PaAssistant caseId={id} portalBase={portalBase} /> : <PaCaseList portalBase={portalBase} />;
 }
 
 // ------------------------------------------------------------ case list ---
-function PaCaseList() {
+function PaCaseList({ portalBase }) {
   const navigate = useNavigate();
   const [cases, setCases] = useState(null);
   const [error, setError] = useState("");
@@ -39,7 +40,12 @@ function PaCaseList() {
           <h1>Prior Authorization Assistant</h1>
           <p className="muted">Build a PA checklist and a draft request for staff to review. Nothing is sent to any payer.</p>
         </div>
-        <select className="case-picker" defaultValue="" onChange={(e) => e.target.value && navigate(`/pa/${e.target.value}`)}>
+        <select
+          className="case-picker"
+          defaultValue=""
+          aria-label="Open any case in PA Assistant"
+          onChange={(e) => e.target.value && navigate(`${portalBase}/pa/${e.target.value}`)}
+        >
           <option value="">Open any case…</option>
           {cases.map((c) => (
             <option key={c.id} value={c.id}>
@@ -54,27 +60,28 @@ function PaCaseList() {
         {paCases.length === 0 ? (
           <EmptyState title="No open PA cases">Cases classified as "Prior Authorization Required" appear here.</EmptyState>
         ) : (
-          <CaseTable cases={paCases} linkPrefix="/pa" />
+          <CaseTable cases={paCases} linkPrefix={`${portalBase}/pa`} />
         )}
       </section>
 
       <section className="card">
         <h2>Cases that may need an exception request</h2>
         <p className="muted small">Step therapy, quantity limit and non-formulary rejections often use a similar request process.</p>
-        {exceptionCases.length === 0 ? <p className="muted">None.</p> : <CaseTable cases={exceptionCases} linkPrefix="/pa" />}
+        {exceptionCases.length === 0 ? <p className="muted">None.</p> : <CaseTable cases={exceptionCases} linkPrefix={`${portalBase}/pa`} />}
       </section>
     </div>
   );
 }
 
 // --------------------------------------------------------- one case -------
-function PaAssistant({ caseId }) {
+function PaAssistant({ caseId, portalBase }) {
   const [caseData, setCaseData] = useState(null);
   const [checklist, setChecklist] = useState([]);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
 
   function applyCase(data) {
     setCaseData(data);
@@ -137,7 +144,7 @@ function PaAssistant({ caseId }) {
       <div className="page-header">
         <div>
           <div className="breadcrumb">
-            <Link to="/pa">Prior Authorization</Link> / Case #{caseData.id}
+            <Link to={`${portalBase}/pa`}>Prior Authorization</Link> / Case #{caseData.id}
           </div>
           <h1>PA Assistant · {caseData.medication}</h1>
           <div className="header-badges">
@@ -148,7 +155,7 @@ function PaAssistant({ caseId }) {
             </span>
           </div>
         </div>
-        <Link to={`/cases/${caseData.id}`} className="btn btn-ghost">
+        <Link to={`${portalBase}/cases/${caseData.id}`} className="btn btn-ghost">
           ← Case details
         </Link>
       </div>
@@ -232,7 +239,10 @@ function PaAssistant({ caseId }) {
               className="btn btn-primary"
               disabled={!!busy}
               onClick={() => {
-                if (draft && !window.confirm("Replace the current draft with a newly generated one?")) return;
+                if (draft) {
+                  setConfirmRegenerate(true);
+                  return;
+                }
                 run("draft", () => api.generatePaDraft(caseId), "Draft generated. Review it carefully before use.");
               }}
             >
@@ -285,6 +295,19 @@ function PaAssistant({ caseId }) {
           onError={setError}
         />
       </section>
+
+      <ConfirmDialog
+        open={confirmRegenerate}
+        title="Regenerate PA Draft?"
+        message="This will replace the current draft text with a newly generated draft from the case data and policies."
+        confirmLabel="Regenerate draft"
+        busy={busy === "draft"}
+        onConfirm={() => {
+          setConfirmRegenerate(false);
+          run("draft", () => api.generatePaDraft(caseId), "Draft regenerated. Review it carefully before use.");
+        }}
+        onCancel={() => setConfirmRegenerate(false)}
+      />
     </div>
   );
 }

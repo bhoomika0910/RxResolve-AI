@@ -23,7 +23,13 @@ const WELCOME_MESSAGE = {
 
 export default function ChatWidget() {
   const { pathname } = useLocation();
-  const caseMatch = matchPath("/cases/:id", pathname) || matchPath("/pa/:id", pathname);
+  const caseMatch =
+    matchPath("/admin/cases/:id", pathname) ||
+    matchPath("/staff/cases/:id", pathname) ||
+    matchPath("/admin/pa/:id", pathname) ||
+    matchPath("/staff/pa/:id", pathname) ||
+    matchPath("/cases/:id", pathname) ||
+    matchPath("/pa/:id", pathname);
   const rawCaseId = caseMatch?.params?.id;
   const caseId = rawCaseId && /^\d+$/.test(rawCaseId) ? Number(rawCaseId) : null;
 
